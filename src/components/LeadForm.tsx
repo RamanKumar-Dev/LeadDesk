@@ -15,10 +15,11 @@ interface LeadFormValues {
   company: string;
   budget: string;
   message: string;
+  website: string;
 }
 
 type FieldName = keyof LeadFormValues;
-type FieldErrors = Partial<Record<FieldName, string>>;
+type FieldErrors = Partial<Record<Exclude<FieldName, "website">, string>>;
 
 const INITIAL_VALUES: LeadFormValues = {
   name: "",
@@ -27,6 +28,7 @@ const INITIAL_VALUES: LeadFormValues = {
   company: "",
   budget: "",
   message: "",
+  website: "",
 };
 
 const FIELD_KEYS: ReadonlySet<string> = new Set<FieldName>([
@@ -36,10 +38,15 @@ const FIELD_KEYS: ReadonlySet<string> = new Set<FieldName>([
   "company",
   "budget",
   "message",
+  "website",
 ]);
 
 function isFieldName(key: string): key is FieldName {
   return FIELD_KEYS.has(key);
+}
+
+function isVisibleFieldName(key: string): key is Exclude<FieldName, "website"> {
+  return isFieldName(key) && key !== "website";
 }
 
 function mapServerErrors(errors: Record<string, string>): {
@@ -50,7 +57,7 @@ function mapServerErrors(errors: Record<string, string>): {
   let formError: string | null = null;
 
   for (const [key, message] of Object.entries(errors)) {
-    if (isFieldName(key)) {
+    if (isVisibleFieldName(key)) {
       fieldErrors[key] = message;
     } else if (!formError) {
       formError = message;
@@ -90,7 +97,7 @@ export function LeadForm() {
 
     setValues((prev) => ({ ...prev, [name]: value }));
 
-    if (fieldErrors[name]) {
+    if (isVisibleFieldName(name) && fieldErrors[name]) {
       setFieldErrors((prev) => {
         const next = { ...prev };
         delete next[name];
@@ -121,7 +128,8 @@ export function LeadForm() {
     setSuccessMessage(null);
     setSubmittedLead(null);
 
-    const parsed = createLeadSchema.safeParse(values);
+    const { website, ...enquiryValues } = values;
+    const parsed = createLeadSchema.safeParse(enquiryValues);
 
     if (!parsed.success) {
       const groupedErrors = formatValidationErrors(parsed.error);
@@ -129,7 +137,7 @@ export function LeadForm() {
 
       for (const [key, messages] of Object.entries(groupedErrors)) {
         const firstMessage = messages[0];
-        if (firstMessage && isFieldName(key)) {
+        if (firstMessage && isVisibleFieldName(key)) {
           nextFieldErrors[key] = firstMessage;
         }
       }
@@ -148,7 +156,10 @@ export function LeadForm() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          website,
+        }),
       });
 
       let payload: CreateLeadApiResponse | null = null;
@@ -160,7 +171,7 @@ export function LeadForm() {
 
       if (response.ok && payload && payload.success) {
         setSuccessMessage(payload.message);
-        setSubmittedLead(payload.data);
+        setSubmittedLead(payload.data ?? null);
         setValues(INITIAL_VALUES);
         setFieldErrors({});
         return;
@@ -209,7 +220,8 @@ export function LeadForm() {
           <p className="font-medium">{successMessage}</p>
           {submittedLead && (
             <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
-              Thank you, {submittedLead.name}. Reference ID:{" "}
+              {submittedLead.name ? `Thank you, ${submittedLead.name}. ` : ""}
+              Reference ID:{" "}
               <span className="font-mono font-medium">{submittedLead.id}</span>
             </p>
           )}
@@ -225,7 +237,26 @@ export function LeadForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="relative space-y-5 overflow-hidden"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-[9999px] h-px w-px overflow-hidden opacity-0"
+        >
+          <label htmlFor="lead-website">Website</label>
+          <input
+            id="lead-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={values.website}
+            onChange={handleFieldChange}
+          />
+        </div>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label

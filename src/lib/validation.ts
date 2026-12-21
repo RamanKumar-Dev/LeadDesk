@@ -71,7 +71,20 @@ export const updateLeadStatusSchema = z
   })
   .strict();
 
+/**
+ * Public submission schema extends createLeadSchema with an optional honeypot field.
+ * Keeping createLeadSchema strict preserves rejection of unknown fields in internal/strict usage.
+ */
+export const publicLeadSubmissionSchema = createLeadSchema
+  .extend({
+    website: z.string().max(500).optional(),
+  })
+  .strict();
+
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
+export type PublicLeadSubmissionInput = z.infer<
+  typeof publicLeadSubmissionSchema
+>;
 export type UpdateLeadStatusInput = z.infer<typeof updateLeadStatusSchema>;
 
 /**

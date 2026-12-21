@@ -165,9 +165,17 @@ describe("PATCH /api/admin/leads/[id] (unit tests)", () => {
   it("returns HTTP 404 when lead does not exist", async () => {
     vi.mocked(requireAdmin).mockResolvedValueOnce({ sub: "admin", role: "admin" });
     vi.mocked(connectToDatabase).mockResolvedValueOnce(mongoose);
-    vi.mocked(Lead.findOneAndUpdate).mockReturnValueOnce(
-      makeLeanQuery(null) as never
-    );
+
+    const startSessionSpy = vi.spyOn(mongoose, "startSession").mockResolvedValueOnce({
+      withTransaction: vi.fn(async (fn: () => Promise<void>) => {
+        await fn();
+      }),
+      endSession: vi.fn(async () => {}),
+    } as never);
+
+    vi.mocked(Lead.findOneAndUpdate).mockReturnValueOnce({
+      lean: vi.fn(async () => null),
+    } as never);
     vi.mocked(Lead.findById).mockReturnValueOnce(makeLeanQuery(null) as never);
 
     const response = await PATCH(
@@ -175,6 +183,7 @@ describe("PATCH /api/admin/leads/[id] (unit tests)", () => {
       { params: Promise.resolve({ id: VALID_ID }) }
     );
     expect(response.status).toBe(404);
+    startSessionSpy.mockRestore();
   });
 
   it("rejects invalid status, changedAt, and statusHistory from client with HTTP 400", async () => {

@@ -125,6 +125,15 @@ describe("rate limiting (unit tests with mocked atomic MongoDB store)", () => {
     expect(result.allowed).toBe(true);
     expect(result.limit).toBe(RATE_LIMIT_MAX_REQUESTS);
     expect(result.remaining).toBe(RATE_LIMIT_MAX_REQUESTS - 1);
+    expect(RateLimit.findOneAndUpdate).toHaveBeenCalledWith(
+      { key: "lead-submit:203.0.113.1" },
+      expect.any(Array),
+      {
+        upsert: true,
+        returnDocument: "after",
+        updatePipeline: true,
+      }
+    );
   });
 
   it("allows the fifth submission and rejects the sixth within the rolling hour", async () => {

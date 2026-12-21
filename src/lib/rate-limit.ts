@@ -3,10 +3,13 @@ import RateLimit from "@/models/RateLimit";
 
 export const RATE_LIMIT_MAX_REQUESTS = 5;
 export const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+export const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
+export const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_UPSERT_RETRIES = 3;
 
 export interface RateLimitOptions {
+  namespace?: string;
   maxRequests?: number;
   windowMs?: number;
   now?: Date;
@@ -126,14 +129,15 @@ export async function checkRateLimit(
   clientIp: string,
   options: RateLimitOptions = {}
 ): Promise<RateLimitResult> {
+  const namespace = options.namespace ?? "lead-submit";
   const maxRequests = options.maxRequests ?? RATE_LIMIT_MAX_REQUESTS;
   const windowMs = options.windowMs ?? RATE_LIMIT_WINDOW_MS;
   const now = options.now ?? new Date();
   const windowStart = new Date(now.getTime() - windowMs);
-  const expiresAt = new Date(now.getTime() + RATE_LIMIT_TTL_MS);
+  const expiresAt = new Date(now.getTime() + Math.max(RATE_LIMIT_TTL_MS, windowMs * 2));
 
   const normalizedIp = normalizeIp(clientIp) ?? "unknown";
-  const key = `lead-submit:${normalizedIp}`;
+  const key = `${namespace}:${normalizedIp}`;
 
   let lastError: unknown;
 
@@ -176,6 +180,7 @@ export async function checkRateLimit(
         {
           upsert: true,
           returnDocument: "after",
+          updatePipeline: true,
         }
       );
 
@@ -216,4 +221,17 @@ export async function checkRateLimit(
   }
 
   throw lastError;
+}
+
+/**
+ * Clears the rate-limit bucket for a client IP within a namespace.
+ * Used to reset failed admin login counters after a successful sign-in.
+ */
+export async function resetRateLimit(
+  clientIp: string,
+  namespace: string
+): Promise<void> {
+  const normalizedIp = normalizeIp(clientIp) ?? "unknown";
+  const key = `${namespace}:${normalizedIp}`;
+  await RateLimit.deleteOne({ key });
 }

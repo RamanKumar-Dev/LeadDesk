@@ -2,6 +2,8 @@
 
 Lead management application built with Next.js App Router, TypeScript, Tailwind CSS, MongoDB Atlas, Mongoose, Zod, `bcryptjs`, `jose`, and Vitest.
 
+For day-to-day administration, SOP-07, automation workflows, troubleshooting, and escalation procedures, see [OPERATIONS.md](./OPERATIONS.md).
+
 ## Qualified Lead Webhook
 
 When an admin changes a lead's status to `qualified`, LeadDesk atomically updates the lead and enqueues a persistent `WebhookEvent` record (`lead.qualified`) inside a MongoDB transaction. External HTTP delivery happens strictly **after** the transaction commits, so a webhook outage never rolls back lead qualification.

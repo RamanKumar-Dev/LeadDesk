@@ -4,7 +4,7 @@ LeadDesk is a production-quality lead management system for collecting, tracking
 
 ## Live Demo
 
-[Visit LeadDesk](https://lead-desk-mocha.vercel.app/admin/dashboard)
+[Visit LeadDesk](https://lead-desk-mocha.vercel.app/)
 
 ## Documentation
 
